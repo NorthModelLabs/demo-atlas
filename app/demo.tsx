@@ -27,7 +27,7 @@ const FACE_PRESETS = [
     label: "Enterprise",
     src: DEFAULT_FACE_URL,
   },
-  { id: "jennifer", label: "Jennifer", src: "/faces/jennifer.png" },
+  { id: "jennifer", label: "Jennifer", src: "/faces/jennifer-warm.png" },
   { id: "anime-v578", label: "Anime", src: "/faces/anime.png" },
 ];
 
