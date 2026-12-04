@@ -3952,9 +3952,6 @@ textarea::-webkit-scrollbar-thumb,
 .apple-caption.voice-dialogue strong { display: inline; margin-right: 6px; }
 
 /* Preparation information stays in the layout, clear of avatar/settings controls. */
-.anime-prepare-note { width: min(100%, 520px); flex-shrink: 0; margin: 8px 0; text-align: center; font-size: 12px; line-height: 1.4; color: #b7b7bd; }
-.anime-prepare-note p { margin: 0 0 4px; }
-.anime-prepare-note a, .anime-prepare-note button { text-decoration: underline; margin: 0 8px; }
 
 /* A reserved caption row keeps the avatar clear and controls stationary. */
 .apple-speech-slot {
@@ -4003,5 +4000,4 @@ textarea::-webkit-scrollbar-thumb,
 /* Reserve room for captions and controls on short mobile screens. */
 @media (max-height: 650px) {
   .apple-avatar-card { flex-shrink: 0; width: min(calc(100dvh - 300px), calc(100vw - 24px), 320px); }
-  .apple-ui.is-anime .apple-avatar-card { width: min(calc(100dvh - 370px), calc(100vw - 24px), 320px); }
 }

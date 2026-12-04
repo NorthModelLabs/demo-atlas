@@ -1,7 +1,6 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useState, useRef, useCallback, useEffect, type CSSProperties, type DragEvent, type ChangeEvent } from "react";
 import { flushSync } from "react-dom";
 import { useAtlasSession } from "@northmodellabs/atlas-react";
@@ -13,7 +12,6 @@ import { useTailRealtimeVoice } from "@/app/lib/use-tail-realtime-voice";
 const TAIL_STAGING = (process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_DEMO_TAIL_STAGING === "true") || process.env.NEXT_PUBLIC_DEMO_TAIL_RELEASE === "true";
 import { probeAudio, probeScheduler, probeStats, probeVideo } from "@/app/lib/voice-diagnostics";
 import { observeReturnedSpeech } from "@/app/lib/returned-speech";
-import { startAnimeSession } from "@/app/lib/anime-start";
 import { portraitError, PORTRAIT_LIMIT_MESSAGE } from "@/app/lib/demo-portrait";
 import { SpeechBubble } from "@/app/components/speech-bubble";
 
@@ -28,7 +26,6 @@ const FACE_PRESETS = [
     src: DEFAULT_FACE_URL,
   },
   { id: "jennifer", label: "Jennifer", src: "/faces/jennifer-warm.png" },
-  { id: "anime-v578", label: "Anime", src: "/faces/anime.png" },
 ];
 
 function LocalClock() {
@@ -256,32 +253,14 @@ function formatTime(s: number) {
 export default function DemoPage({
   initialUiMode = "apple",
   initialVoiceMode = "ai",
-  animeDemo: initialAnimeDemo = false,
-  animeAvailable = false,
 }: {
   initialUiMode?: UiMode;
   initialVoiceMode?: VoiceMode;
-  animeDemo?: boolean;
-  animeAvailable?: boolean;
 }) {
-  const animeWaitRef = useRef<AbortController | null>(null);
-  const [animeDemo, setAnimeDemo] = useState(initialAnimeDemo);
-  const [animeProgress, setAnimeProgress] = useState("");
-  const facePresets = FACE_PRESETS.filter((preset) => preset.id !== "anime-v578" || animeAvailable || initialAnimeDemo);
-  useEffect(() => () => animeWaitRef.current?.abort(), []);
   const sessionTransportRef=useRef<SessionTransport|null>(null);
   const session = useAtlasSession({
     autoEnableMic: false,
     createSession: async (face, faceUrl) => {
-      if (animeDemo) {
-        if (!face) throw new Error("Upload an anime portrait before starting.");
-        const wait = new AbortController(); animeWaitRef.current = wait;
-        try {
-          const data = await startAnimeSession(face, setAnimeProgress, wait.signal);
-          sessionTransportRef.current=bindSessionTransport(data);
-          return { sessionId: data.session_id as string, livekitUrl: data.livekit_url as string, token: data.token as string };
-        } finally { if (animeWaitRef.current === wait) { animeWaitRef.current = null; setAnimeProgress(""); } }
-      }
       let res: Response;
       if (face) {
         const invalid = portraitError(face); if (invalid) throw new Error(invalid);
@@ -304,7 +283,6 @@ export default function DemoPage({
       return { sessionId: data.session_id, livekitUrl: data.livekit_url, token: data.token };
     },
     deleteSession: async (sessionId) => {
-      animeWaitRef.current?.abort();
       try {
         const res = await fetch(`/api/session/${sessionId}`, { method: "DELETE" });
         if (!res.ok) {
@@ -333,7 +311,7 @@ export default function DemoPage({
 
   const [configReady, setConfigReady] = useState<{ llm: boolean; tts: boolean } | null>(null);
 
-  const [uiMode, setUiMode] = useState<UiMode>(() => initialAnimeDemo ? "apple" : getInitialUiMode(initialUiMode));
+  const [uiMode, setUiMode] = useState<UiMode>(() => getInitialUiMode(initialUiMode));
   const [voiceMode, setVoiceMode] = useState<VoiceMode>(() => getInitialVoiceMode(initialVoiceMode));
   const [tiktokToolsOpen, setTiktokToolsOpen] = useState(false);
   const [appleSettingsOpen, setAppleSettingsOpen] = useState(false);
@@ -476,10 +454,6 @@ export default function DemoPage({
     async (file: File, faceId = "custom", version?: number) => {
       if (!session.sessionId || !file.type.startsWith("image/")) return false;
       const invalid = portraitError(file); if (invalid) { addMsg("system", invalid); return false; }
-      if (animeDemo) {
-        addMsg("system", "End this anime session before preparing another portrait. Human face refresh cannot activate an anime bank.");
-        return false;
-      }
       if (faceSwapInFlightRef.current) {
         addMsg("system", "A face swap is still in progress. Please wait for it to finish.");
         return false;
@@ -530,7 +504,7 @@ export default function DemoPage({
         if (swapInputRef.current) swapInputRef.current.value = "";
       }
     },
-    [session.sessionId, addMsg, handleFile, animeDemo],
+    [session.sessionId, addMsg, handleFile],
   );
 
   // All upload inputs and drag/drop use the same live-session update path.
@@ -539,11 +513,10 @@ export default function DemoPage({
       const file = e.target.files?.[0];
       e.target.value = "";
       if (!file) return;
-      if (animeDemo && session.status === "connecting") { addMsg("system", "Cancel preparation before choosing another portrait."); return; }
       if (isConnected) await handleSwapFace(file);
       else handleFile(file);
     },
-    [handleFile, handleSwapFace, isConnected, animeDemo, session.status, addMsg],
+    [handleFile, handleSwapFace, isConnected, session.status, addMsg],
   );
 
   const handleDrop = useCallback(
@@ -552,23 +525,16 @@ export default function DemoPage({
       setDragOver(false);
       const file = e.dataTransfer.files[0];
       if (!file) return;
-      if (animeDemo && session.status === "connecting") { addMsg("system", "Cancel preparation before choosing another portrait."); return; }
       if (isConnected) await handleSwapFace(file);
       else handleFile(file);
     },
-    [handleFile, handleSwapFace, isConnected, animeDemo, session.status, addMsg],
+    [handleFile, handleSwapFace, isConnected, session.status, addMsg],
   );
 
   const selectPresetFace = useCallback(
     async (preset: (typeof FACE_PRESETS)[number]) => {
       if (session.status === "connecting") {
         addMsg("system", "Finish or cancel connection before choosing another avatar.");
-        return;
-      }
-      const nextAnime = preset.id === "anime-v578";
-      if (nextAnime && !animeAvailable && !initialAnimeDemo) return;
-      if (isConnected && (nextAnime || animeDemo)) {
-        addMsg("system", "End this session before switching between human and anime avatars.");
         return;
       }
       if (faceSwapInFlightRef.current) {
@@ -588,9 +554,6 @@ export default function DemoPage({
         if (isConnected) {
           await handleSwapFace(file, preset.id, selectionVersion);
         } else {
-          setAnimeDemo(nextAnime);
-          setAnimeProgress("");
-          if (nextAnime) setUiMode("apple");
           handleFile(file, preset.id, selectionVersion);
         }
       } catch {
@@ -603,7 +566,7 @@ export default function DemoPage({
         }
       }
     },
-    [addMsg, handleFile, handleSwapFace, isConnected, session.status, animeDemo, animeAvailable, initialAnimeDemo],
+    [addMsg, handleFile, handleSwapFace, isConnected, session.status],
   );
 
   const downloadCurrentFace = useCallback(() => {
@@ -618,8 +581,8 @@ export default function DemoPage({
 
   useEffect(() => {
     // Loading the bundled portrait is free. Preparation starts only on Start.
-    const presetId = initialAnimeDemo ? "anime-v578" : DEFAULT_FACE_ID;
-    const presetUrl = initialAnimeDemo ? "/faces/anime.png" : DEFAULT_FACE_URL;
+    const presetId = DEFAULT_FACE_ID;
+    const presetUrl = DEFAULT_FACE_URL;
     fetch(presetUrl)
       .then((r) => {
         // A missing preset is HTML, not a JPEG. Never manufacture a valid
@@ -813,7 +776,6 @@ export default function DemoPage({
   };
 
   const disconnect = async () => {
-    animeWaitRef.current?.abort(); setAnimeProgress("");
     setMeetLeaveArmed(false);
     stopMirrorInput();
     stopListening();
@@ -887,29 +849,17 @@ export default function DemoPage({
   const voiceInputActive = voiceMode === "mirror" ? mirrorInputActive : voice.isListening;
   const activeFormatMode: UiMode = uiMode;
   const visibleFormats = UI_FORMATS;
-  const showAnimeLink = animeDemo || animeAvailable;
-  const activeFormatIndex = animeDemo
-    ? visibleFormats.length
-    : Math.max(0, visibleFormats.findIndex((format) => format.id === activeFormatMode));
+  const activeFormatIndex = Math.max(0, visibleFormats.findIndex((format) => format.id === activeFormatMode));
   const formatPicker = (className = "") => (
     <nav
       className={`format-picker ${className}`}
       aria-label="Demo mode"
       style={{
-        "--format-count": visibleFormats.length + Number(showAnimeLink),
+        "--format-count": visibleFormats.length,
         "--format-index": activeFormatIndex,
       } as CSSProperties}
     >
-      {/* Anime keeps its preparation flow; layout links return to the Human demo. */}
-      {visibleFormats.map((format) => animeDemo ? (
-        <Link
-          key={format.id}
-          href={`/${format.urlLabel}`}
-          aria-label={`Switch to ${format.label} UI`}
-        >
-          {format.label}
-        </Link>
-      ) : (
+      {visibleFormats.map((format) => (
         <button
           key={format.id}
           type="button"
@@ -921,14 +871,6 @@ export default function DemoPage({
           {format.label}
         </button>
       ))}
-      {showAnimeLink && (
-        <Link
-          href="/anime"
-          aria-label="Open anime demo"
-          className={animeDemo ? "is-active" : ""}
-          aria-current={animeDemo ? "page" : undefined}
-        >Anime</Link>
-      )}
     </nav>
   );
   const visibleError = session.error || voiceError;
@@ -947,7 +889,7 @@ export default function DemoPage({
   );
 
   if (uiMode === "apple") {
-    const appleIdentity = animeDemo ? "Anime" : selectedFaceId === DEFAULT_FACE_ID ? "John"
+    const appleIdentity = selectedFaceId === DEFAULT_FACE_ID ? "John"
       : FACE_PRESETS.find((preset) => preset.id === selectedFaceId)?.label || "Custom";
     const appleStatus = session.status === "connecting"
       ? "Connecting"
@@ -962,7 +904,7 @@ export default function DemoPage({
         : "Ready";
 
     return (
-      <div className={`apple-ui ${animeDemo ? "is-anime" : ""} h-screen w-screen overflow-hidden text-white`}>
+      <div className="apple-ui h-screen w-screen overflow-hidden text-white">
         {voiceAlert}
         {hiddenFaceInputs}
         {formatPicker("global-format-picker apple-format-picker")}
@@ -1009,13 +951,6 @@ export default function DemoPage({
               </div>
           </section>
 
-          {animeDemo && !isConnected && <aside role="status" className="anime-prepare-note">
-            <p>Prepare &amp; Start uses the demo’s credits to prepare your anime portrait.</p>
-            {animeProgress && <p>{animeProgress}</p>}
-            {session.status === "connecting" && <button type="button" onClick={() => void disconnect()}>Cancel wait</button>}
-            <Link href="/">Human demo</Link>
-          </aside>}
-
           <div className="apple-controls-wrap">
             {appleSettingsOpen && (
               <aside className="apple-settings-panel" aria-label="Avatar settings">
@@ -1030,7 +965,7 @@ export default function DemoPage({
                 <div className="apple-settings-section">
                   <span>Avatar</span>
                   <div className="apple-avatar-options" role="group" aria-label="Reference images">
-                    {facePresets.map((preset) => (
+                    {FACE_PRESETS.map((preset) => (
                       <button
                         key={preset.id}
                         type="button"
@@ -1095,7 +1030,7 @@ export default function DemoPage({
                 aria-label={!isConnected ? "Start avatar" : voiceInputActive ? "Mute microphone" : "Start microphone"}
               >
                 <span>{!isConnected ? <PlayIcon /> : <MicIcon muted={!voiceInputActive} />}</span>
-                <small>{!isConnected ? animeDemo ? "Prepare & Start" : "Start" : voiceInputActive ? "Mute" : "Talk"}</small>
+                <small>{!isConnected ? "Start" : voiceInputActive ? "Mute" : "Talk"}</small>
               </button>
 
               <button
@@ -1230,7 +1165,7 @@ export default function DemoPage({
               </p>
             </div>
             <div className="teacher-avatar-strip">
-              {facePresets.map((preset) => (
+              {FACE_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
@@ -1471,7 +1406,7 @@ export default function DemoPage({
                   <div className="meet-settings-group">
                     <span className="meet-panel-label">Avatar</span>
                     <div className="meet-avatar-options">
-                      {facePresets.map((preset) => (
+                      {FACE_PRESETS.map((preset) => (
                         <button
                           key={preset.id}
                           type="button"
@@ -1634,7 +1569,7 @@ export default function DemoPage({
 
           <aside className="mirror-control-dock" aria-label="Mirror controls">
             <div className="mirror-avatar-row">
-              {facePresets.map((preset) => (
+              {FACE_PRESETS.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
@@ -1792,7 +1727,7 @@ export default function DemoPage({
 
             {!isConnected && (
               <div className="tiktok-avatar-strip absolute inset-x-4 top-4 z-30 flex gap-3 overflow-x-auto px-1 pb-2">
-                {facePresets.map((preset) => (
+                {FACE_PRESETS.map((preset) => (
                   <button
                     key={preset.id}
                     type="button"
@@ -1979,7 +1914,7 @@ export default function DemoPage({
                       </button>
                     ))}
                   </div>
-                  {facePresets.map((preset) => (
+                  {FACE_PRESETS.map((preset) => (
                     <button
                       key={preset.id}
                       type="button"
