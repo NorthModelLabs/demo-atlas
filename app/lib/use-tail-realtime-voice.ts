@@ -7,7 +7,7 @@ import { voiceProbe } from "./voice-diagnostics";
 import { TailAudioPlayer } from "./tail-audio-player";
 import type {OrderedPcmSink} from "./ordered-pcm-sink";
 type Options={avatarSpeaking:boolean;sessionId:string|null;output:()=>Promise<{context:AudioContext;destination:MediaStreamAudioDestinationNode;orderedSink?:(response:string,fatal:(error:unknown)=>void)=>OrderedPcmSink}>;user:(s:string)=>void;assistant:(s:string)=>void;thinking:(b:boolean)=>void;error:(s:string)=>void;fatal:()=>Promise<void>};
-type Connection={socket:WebSocket;mic:MediaStream;context:AudioContext;worklet:AudioWorkletNode;source:MediaStreamAudioSourceNode;audio:TailAudioPlayer|null;audioKey:string;audioDone:boolean;gate:VoiceTurnGate;wanted:boolean;ready:boolean;timer:ReturnType<typeof setInterval>|null;replyId:string;replyStartedAt:number|null;endAt:number|null;vad:Record<string,unknown>|null};
+type Connection={socket:WebSocket;mic:MediaStream;context:AudioContext;worklet:AudioWorkletNode;source:MediaStreamAudioSourceNode;audio:TailAudioPlayer|null;audioKey:string;audioDone:boolean;gate:VoiceTurnGate;wanted:boolean;ready:boolean;timer:ReturnType<typeof setInterval>|null;replyId:string;replyStartedAt:number|null;endAt:number|null;vad:Record<string,unknown>|null;captions:ReturnType<typeof emptyCaptions>};
 export function useTailRealtimeVoice(options:Options) {
   const opts=useRef(options);opts.current=options;
   const current=useRef<Connection|null>(null);const starting=useRef(false);const generation=useRef(0);
@@ -39,7 +39,7 @@ export function useTailRealtimeVoice(options:Options) {
       const source=context.createMediaStreamSource(mic);const worklet=new AudioWorkletNode(context,"ordered-mic",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1]});
       source.connect(worklet);worklet.connect(context.destination); // worklet emits silence, never sidetone
       const socket=new WebSocket("wss://api.openai.com/v1/realtime?model=gpt-realtime-2.1",["realtime","openai-insecure-api-key."+token.value]);
-      const c:Connection={socket,mic,context,source,worklet,audio:null,audioKey:"",audioDone:false,gate:new VoiceTurnGate(),wanted:true,ready:false,timer:null,replyId:"",replyStartedAt:null,endAt:null,vad:null};
+      const c:Connection={socket,mic,context,source,worklet,audio:null,audioKey:"",audioDone:false,gate:new VoiceTurnGate(),wanted:true,ready:false,timer:null,replyId:"",replyStartedAt:null,endAt:null,vad:null,captions:emptyCaptions()};
       current.current=c;
       const send=(event:unknown)=>{if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify(event));};
       const applyMic=()=>{const enabled=c.ready&&c.wanted&&!c.gate.blocked;c.mic.getAudioTracks().forEach(t=>t.enabled=enabled);worklet.port.postMessage(enabled);setListening(enabled);};
@@ -56,7 +56,7 @@ export function useTailRealtimeVoice(options:Options) {
         const bytes=new Uint8Array(data);let binary="";for(const byte of bytes)binary+=String.fromCharCode(byte);
         send({type:"input_audio_buffer.append",audio:btoa(binary)});
       };
-      let chain=Promise.resolve();let queuedBytes=0;let state=emptyCaptions();
+      let chain=Promise.resolve();let queuedBytes=0;
       const handle=async(event:Record<string,any>)=>{
         if(!alive())return;
         if(event.type==="session.created"||event.type==="session.updated") {
@@ -103,7 +103,7 @@ export function useTailRealtimeVoice(options:Options) {
           c.replyStartedAt=null;
           c.gate.generationDone();c.endAt??=performance.now();opts.current.thinking(false);
         }
-        state=captionEvent(state,event as Parameters<typeof captionEvent>[1]);setCaptions(state);
+        c.captions=captionEvent(c.captions,event as Parameters<typeof captionEvent>[1]);setCaptions(c.captions);
         if(event.type==="input_audio_buffer.speech_stopped")opts.current.thinking(true);
         if(event.type==="conversation.item.input_audio_transcription.completed"&&event.transcript?.trim())opts.current.user(event.transcript.trim());
         if(event.type==="response.output_audio_transcript.delta")opts.current.thinking(false);
@@ -142,7 +142,8 @@ export function useTailRealtimeVoice(options:Options) {
   const toggleMicrophone=useCallback(()=>{const c=current.current;if(!c){void start();return;}c.wanted=!c.wanted;const enabled=c.ready&&c.wanted&&!c.gate.blocked;c.mic.getAudioTracks().forEach(t=>t.enabled=enabled);c.worklet.port.postMessage(enabled);setListening(enabled);},[start]);
   const sendText=useCallback((text:string)=>{const c=current.current;if(!c?.ready||c.gate.blocked){opts.current.error("Wait for Atlas to finish its reply");return;}
     c.socket.send(JSON.stringify({type:"conversation.item.create",item:{type:"message",role:"user",content:[{type:"input_text",text}]}}));
-    c.socket.send(JSON.stringify({type:"response.create"}));},[]);
+    c.socket.send(JSON.stringify({type:"response.create"}));
+    c.captions={...c.captions,inputId:"",responseId:"",partial:"",user:text,speechActive:false,assistantPending:true};setCaptions(c.captions);},[]);
   const waitForStoppedOutput=useCallback(()=>stoppedOutput.current,[]);
   useEffect(()=>stop,[stop]);
   return{start,stop,waitForStoppedOutput,toggleMicrophone,sendText,isConnected,isListening,partialTranscript:captions.partial,captions};
