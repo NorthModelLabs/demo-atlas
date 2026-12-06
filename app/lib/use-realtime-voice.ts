@@ -204,7 +204,7 @@ export function useRealtimeVoice(options: Options) {
     opts.current.error("");
     opts.current.thinking(true);
     c.turns.submit(text);
-    c.captions = {...emptyCaptions(), user: text}; setCaptions(c.captions);
+    c.captions = {...c.captions, inputId: "", responseId: "", partial: "", user: text, speechActive: false, assistantPending: true}; setCaptions(c.captions);
   }, []);
   useEffect(() => stop, [stop]);
   return {start, stop, toggleMicrophone, sendText, isConnected, isListening, partialTranscript: captions.partial, captions};

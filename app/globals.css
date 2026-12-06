@@ -4001,3 +4001,89 @@ textarea::-webkit-scrollbar-thumb,
 @media (max-height: 650px) {
   .apple-avatar-card { flex-shrink: 0; width: min(calc(100dvh - 300px), calc(100vw - 24px), 320px); }
 }
+
+/* Stable two-speaker captions: scroll long text rather than clipping it. */
+.apple-speech-slot {
+  height: 144px;
+  flex: 0 0 144px;
+  width: 100%;
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-items: stretch;
+  padding: 0 6px;
+  pointer-events: auto;
+  overflow: hidden;
+}
+.apple-stage { gap: 10px; }
+.apple-speech-bubble, .apple-speech-bubble.is-user, .apple-speech-bubble.is-visible {
+  width: 100%; max-width: 100%; min-width: 0; min-height: 0;
+  margin: 0; padding: 7px 12px;
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 10px !important;
+  background: rgba(255,255,255,.025);
+  box-shadow: none; backdrop-filter: none;
+  color: #fff; opacity: 1; transform: none; transition: none; animation: none;
+  display: flex; flex-direction: column;
+}
+.apple-speech-bubble strong { flex: 0 0 auto; margin: 0 0 3px; font-size: 10px; font-weight: 600; color: rgba(255,255,255,.6); }
+.apple-caption-activity { font-weight: 400; color: rgba(255,255,255,.4); }
+.apple-speech-bubble p {
+  margin: 0; min-height: 0; max-height: none; flex: 1; display: block;
+  font-size: 14px; line-height: 1.4; overflow-wrap: anywhere;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  white-space: normal; -webkit-line-clamp: unset;
+}
+.apple-caption-placeholder { color: rgba(255,255,255,.3); }
+@media (max-width: 480px), (max-height: 650px) {
+  .apple-speech-slot { height: 120px; flex-basis: 120px; gap: 6px; padding: 0 2px; }
+  .apple-speech-bubble, .apple-speech-bubble.is-user { padding: 5px 9px; }
+  .apple-speech-bubble p { font-size: 12px; }
+}
+
+/* Reserve room for captions and controls on short mobile screens. */
+@media (max-height: 650px) {
+  .apple-avatar-card { flex-shrink: 0; width: min(calc(100dvh - 332px), calc(100vw - 24px), 320px); }
+  .apple-ui.is-anime .apple-avatar-card { width: min(calc(100dvh - 402px), calc(100vw - 24px), 320px); }
+}
+
+/* A quiet transcript panel shared by every conversation layout. */
+.apple-speech-slot {
+  height: 144px; flex-basis: 144px; gap: 0; grid-template-rows: 52px minmax(0,1fr); padding: 0;
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: 16px !important;
+  background: linear-gradient(155deg, rgba(255,255,255,.05), rgba(255,255,255,.018));
+}
+.apple-speech-bubble, .apple-speech-bubble.is-user, .apple-speech-bubble.is-visible {
+  padding: 12px 15px; border: 0; border-radius: 0 !important; background: transparent;
+  display: grid; grid-template-columns: 42px minmax(0,1fr); column-gap: 12px; align-items: start;
+}
+.apple-speech-bubble + .apple-speech-bubble { border-top: 1px solid rgba(255,255,255,.065); }
+.apple-speech-bubble strong { margin: 2px 0 0; font-size: 11px; line-height: 1.45; font-weight: 500; color: #a3a3ac; }
+.apple-speech-bubble.is-atlas strong { color: #b9c9de; }
+.apple-speech-bubble p { height: 100%; font-size: 14px; line-height: 1.5; font-weight: 400; color: #eeeeF2; }
+.apple-speech-bubble.is-user p { color: #b9b9c3; }
+.apple-caption-activity { display: none; }
+.apple-ui .apple-stage { width: min(52vh, 520px, calc(100vw - 40px)); gap: 14px; }
+.apple-ui .apple-avatar-card { width: 100%; max-height: none; }
+.apple-ui .apple-controls-wrap { margin-top: 18px; }
+.apple-ui .apple-dock { box-shadow: 0 10px 32px rgba(0,0,0,.2); }
+.teacher-conversation-captions { margin-top: 14px; border-color: #e0e4ec; background: #f7f9fc; }
+.teacher-conversation-captions .apple-speech-bubble + .apple-speech-bubble { border-color: #e0e4ec; }
+.teacher-conversation-captions .apple-speech-bubble strong { color: #627084; }
+.teacher-avatar-copy .teacher-conversation-captions .apple-speech-bubble p { margin: 0; font-size: 13px; line-height: 1.45; color: #263446; }
+.meet-conversation-captions { position: absolute; bottom: 18px; left: 18px; width: min(580px,calc(100% - 36px)); max-width: none; z-index: 4; background: rgba(22,24,28,.88); backdrop-filter: blur(16px); }
+.tiktok-ui .tiktok-dialogue { padding-right: 52px; max-height: none; overflow: visible; pointer-events: auto; }
+.tiktok-conversation-captions { background: rgba(12,12,15,.76); backdrop-filter: blur(16px); }
+@media(max-width:480px), (max-height:650px) {
+  .apple-speech-slot { height: 136px; flex-basis: 136px; grid-template-rows: 48px minmax(0,1fr); border-radius: 14px !important; }
+  .apple-speech-bubble, .apple-speech-bubble.is-user, .apple-speech-bubble.is-visible { padding: 9px 11px; column-gap: 9px; grid-template-columns: 35px minmax(0,1fr); }
+  .apple-speech-bubble p { font-size: 12px; }
+  .apple-speech-bubble strong { font-size: 10px; }
+  .meet-conversation-captions { left: 10px; bottom: 10px; width: calc(100% - 20px); }
+}
+@media(max-height:650px) {
+  .apple-ui .apple-stage { width: min(calc(100dvh - 338px),calc(100vw - 32px),320px); gap: 10px; }
+  .apple-ui.is-anime .apple-stage { width: min(calc(100dvh - 408px),calc(100vw - 32px),320px); }
+  .apple-ui .apple-controls-wrap { margin-top: 8px; }
+}
