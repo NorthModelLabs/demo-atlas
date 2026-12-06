@@ -13,7 +13,7 @@ const TAIL_STAGING = (process.env.NODE_ENV === "development" && process.env.NEXT
 import { probeAudio, probeScheduler, probeStats, probeVideo } from "@/app/lib/voice-diagnostics";
 import { observeReturnedSpeech } from "@/app/lib/returned-speech";
 import { portraitError, PORTRAIT_LIMIT_MESSAGE } from "@/app/lib/demo-portrait";
-import { SpeechBubble } from "@/app/components/speech-bubble";
+import { ConversationCaptions } from "@/app/components/speech-bubble";
 
 const DEFAULT_FACE_ID = "enterprise-b1450303";
 const DEFAULT_FACE_URL = "/faces/enterprise-b1450303.jpg";
@@ -846,6 +846,11 @@ export default function DemoPage({
   const latestAtlasMessage = [...localMessages].reverse().find((msg) => msg.role === "atlas");
   const userCaption = voice.partialTranscript || voice.captions.user;
   const assistantCaption = voice.captions.assistant;
+  const conversationCaptions = (className = "") => <ConversationCaptions
+    user={userCaption} assistant={assistantCaption}
+    inputId={voice.captions.inputId} responseId={voice.captions.responseId}
+    userActive={voice.captions.speechActive} assistantActive={avatarSpeaking}
+    className={className} />;
   const voiceInputActive = voiceMode === "mirror" ? mirrorInputActive : voice.isListening;
   const activeFormatMode: UiMode = uiMode;
   const visibleFormats = UI_FORMATS;
@@ -940,15 +945,7 @@ export default function DemoPage({
               </div>
               {session.status === "connecting" && <div className="apple-loading-ring" aria-hidden="true" />}
             </div>
-              <div className="apple-speech-slot" aria-live="polite" aria-label="Conversation captions">
-                {isConnected && <SpeechBubble
-                  key={`${assistantCaption ? "atlas" : "user"}:${assistantCaption ? voice.captions.responseId : voice.captions.inputId}`}
-                  text={assistantCaption || userCaption}
-                  speaker={assistantCaption ? "Atlas" : "You"}
-                  active={assistantCaption ? avatarSpeaking : voice.captions.speechActive}
-                  turn={assistantCaption ? voice.captions.responseId : voice.captions.inputId}
-                />}
-              </div>
+              {isConnected ? conversationCaptions() : <div className="apple-speech-slot" aria-hidden="true" />}
           </section>
 
           <div className="apple-controls-wrap">
@@ -1158,11 +1155,7 @@ export default function DemoPage({
             <div className="teacher-avatar-copy">
               <span>{isConnected ? "Live tutor" : "Tutor preview"}</span>
               <h2>Ask Atlas</h2>
-              <p>
-                {isConnected
-                  ? assistantCaption || latestAtlasMessage?.text || `Let’s work through step ${teacherStep + 1}: ${TEACHER_STEPS[teacherStep].label.toLowerCase()}.`
-                  : "Start a short guided explanation, or ask a question about the graph."}
-              </p>
+              {isConnected ? conversationCaptions("teacher-conversation-captions") : <p>Start a short guided explanation, or ask a question about the graph.</p>}
             </div>
             <div className="teacher-avatar-strip">
               {FACE_PRESETS.map((preset) => (
@@ -1302,18 +1295,7 @@ export default function DemoPage({
               <strong>Atlas</strong>
               <span>{isConnected ? `${formatTime(sessionTime)} · AI assistant` : "Ready to join"}</span>
             </div>
-            {meetCaptions && (
-              <div className="meet-floating-caption" aria-live="polite">
-                <strong>{voice.partialTranscript || (userCaption && !assistantCaption) ? "You" : "Atlas"}</strong>
-                <span>
-                  {voice.partialTranscript
-                    ? `${voice.partialTranscript}…`
-                    : aiThinking
-                      ? "Thinking…"
-                      : assistantCaption || userCaption || (isConnected ? "Listening — say something." : "Join when you’re ready.")}
-                </span>
-              </div>
-            )}
+            {meetCaptions && isConnected && conversationCaptions("meet-conversation-captions")}
           </article>
 
           <article className="meet-user-tile" aria-label="Your camera tile">
@@ -1757,51 +1739,9 @@ export default function DemoPage({
               </div>
             )}
 
-            {showTiktokDialogue && (
-            <div className="tiktok-dialogue pointer-events-none absolute inset-x-5 z-20 flex flex-col items-start gap-2">
-              {tiktokOverlayMessages.length === 0 && !voice.partialTranscript && !aiThinking && (
-                <div className="tiktok-caption tiktok-status-caption">
-                  {voiceMode === "mirror"
-                    ? mirrorInputActive
-                      ? "Mirror live"
-                      : "Tap mic to mirror"
-                    : aiEnabled && voice.isListening
-                      ? "Listening..."
-                      : "Type or speak to start"}
-                </div>
-              )}
-              {tiktokOverlayMessages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={`tiktok-caption tiktok-message ${
-                    msg.role === "atlas"
-                      ? "tiktok-message-atlas"
-                      : "tiktok-message-user"
-                  }`}
-                >
-                  <span
-                    className="tiktok-speaker mb-1 block font-mono text-[10px] uppercase tracking-[0.16em] text-white/58"
-                  >
-                    {msg.role === "atlas" ? "Atlas" : "You"}
-                  </span>
-                  {msg.text}
-                </div>
-              ))}
-              {voice.partialTranscript && (
-                <div className="tiktok-caption tiktok-message tiktok-message-partial">
-                  <span className="mb-1 block font-mono text-[10px] uppercase tracking-[0.16em] text-white/60">
-                    You
-                  </span>
-                  {voice.partialTranscript}...
-                </div>
-              )}
-              {aiThinking && (
-                <div className="tiktok-caption tiktok-status-caption">
-                  <span className="animate-pulse">Thinking...</span>
-                </div>
-              )}
-            </div>
-            )}
+            {showTiktokDialogue && <div className="tiktok-dialogue absolute inset-x-5 z-20">
+              {conversationCaptions("tiktok-conversation-captions")}
+            </div>}
 
             <div className="absolute bottom-7 left-5 z-30 flex max-w-[calc(100%-7rem)] flex-col gap-1 text-white">
               <span className="tiktok-caption text-[15px] font-semibold">
