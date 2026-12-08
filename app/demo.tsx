@@ -916,7 +916,7 @@ export default function DemoPage({
 
         {TAIL_STAGING && process.env.NODE_ENV==="development" && <div style={{position:"fixed",top:8,left:12,zIndex:100,fontSize:12,color:"#ddd"}}>Staging · OpenAI ending adjustment</div>}
         <main className="apple-shell">
-          <section className="apple-stage" aria-label="Atlas avatar">
+          <section className="apple-stage has-conversation" aria-label="Atlas avatar">
             <div className={`apple-avatar-card ${isConnected ? "is-connected" : ""}`}>
               <div
                 ref={session.videoRef}
@@ -945,7 +945,7 @@ export default function DemoPage({
               </div>
               {session.status === "connecting" && <div className="apple-loading-ring" aria-hidden="true" />}
             </div>
-              {isConnected ? conversationCaptions() : <div className="apple-speech-slot" aria-hidden="true" />}
+              {isConnected ? conversationCaptions() : <div className="apple-speech-slot apple-conversation-prompt"><p>Speak to get started</p></div>}
           </section>
 
           <div className="apple-controls-wrap">
