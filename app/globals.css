@@ -4087,3 +4087,35 @@ textarea::-webkit-scrollbar-thumb,
   .apple-ui.is-anime .apple-stage { width: min(calc(100dvh - 408px),calc(100vw - 32px),320px); }
   .apple-ui .apple-controls-wrap { margin-top: 8px; }
 }
+
+/* One continuous Apple conversation surface, before and during a call. */
+.apple-ui .apple-stage.has-conversation {
+  gap: 0 !important;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 28px !important;
+  background: #0c0c0e;
+}
+.apple-ui .has-conversation .apple-avatar-card {
+  border: 0;
+  box-shadow: none;
+}
+.apple-ui .has-conversation .apple-avatar-card,
+.apple-ui .has-conversation .apple-face-preview,
+.apple-ui .has-conversation .apple-video,
+.apple-ui .has-conversation .apple-video video { border-radius: 0 !important; }
+.apple-ui .has-conversation > .apple-speech-slot {
+  margin: 0 !important;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none;
+  background: linear-gradient(180deg,#171719 0%,#0c0c0e 100%);
+}
+.apple-ui .has-conversation > .apple-conversation-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.apple-ui .apple-conversation-prompt p { margin: 0; color: #a3a3ac; font-size: 14px; }
