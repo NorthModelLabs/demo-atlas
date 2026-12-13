@@ -143,7 +143,7 @@ export async function DELETE(
   try {
     const res = await fetch(
       `${ATLAS_API_URL}/v1/realtime/session/${encodeURIComponent(sessionId)}`,
-      { method: "DELETE", headers: { Authorization: `Bearer ${ATLAS_API_KEY}` } },
+      { method: "DELETE", headers: { Authorization: `Bearer ${ATLAS_API_KEY}`, "Idempotency-Key": `stop-${sessionId}` } },
     );
 
     const data = await res.json();

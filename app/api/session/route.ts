@@ -130,7 +130,7 @@ export async function POST(req: NextRequest) {
       try {
         await verifyUpstreamTransport(data,audioTransport,async id=>{
           const ended=await fetch(`${ATLAS_API_URL}/v1/realtime/session/${encodeURIComponent(id)}`,
-            {method:"DELETE",headers:atlasHeaders()});
+            {method:"DELETE",headers:{...atlasHeaders(),"Idempotency-Key":`stop-${id}`}});
           return ended.ok;
         });
       } catch(error) {
